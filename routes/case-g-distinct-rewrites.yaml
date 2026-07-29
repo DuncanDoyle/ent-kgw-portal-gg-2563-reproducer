@@ -1,0 +1,141 @@
+# CASE G — the winner-selection experiment (WHY-CASE-A-VS-B.md / ENGINEERING-BRIEF.md §7).
+#
+# Every level carries a URLRewrite, but with a DISTINCT ReplacePrefixMatch value, and the
+# DEEPEST (leaf) rewrite is "/". Cases A and F could not tell WHICH rewrite the data plane
+# keeps, because every rewrite used the same value ("/") — all candidates produce the same
+# output. Distinct values make the winner observable.
+#
+# Chain:  root -> case-g-tenant -> case-g-product-v1 -> case-g-product -> echo-g:80
+#          /        /api/v1           /api                  /
+#          rw ->    rw ->             rw ->                 rw ->
+#          /rw-root /rw-tenant        /rw-pv1               /              <- deepest = "/"
+#
+# Composed match (path.Join down the chain): / + /api/v1 + /api + / = /api/v1/api
+#
+# WHAT THE DATA PLANE IS PREDICTED TO DO (kgateway code trace, delegation-prefix-rewrite-analysis.md):
+#   the deepest rewrite wins by default (prefer-child merge), all ancestor rewrites are dropped,
+#   and the winner replaces the WHOLE composed prefix. So the leaf's "/" should win:
+#       Envoy:   match /api/v1/api,  regex_rewrite ^/api/v1/api\/* -> /
+#       curl:    GET http://case-g.example.com/api/v1/api/foo  -> backend receives /foo
+#   i.e. case G's data path should be IDENTICAL to case A.
+#
+# HOW TO READ THE RESULT (this is the whole point of the case):
+#   backend receives /foo          + regex_rewrite ... -> /     => deepest wins  (assumption CONFIRMED)
+#   backend receives /rw-pv1/foo   + prefix_rewrite: /rw-pv1    => product-v1 wins
+#   backend receives /rw-tenant/foo+ prefix_rewrite: /rw-tenant => tenant wins
+#   backend receives /rw-root/foo  + prefix_rewrite: /rw-root   => root wins
+# Because the ancestor values are distinct and non-"/", whichever value appears on the wire
+# names the winning level unambiguously.
+#
+# MEASURED (live SEFK 2.2.4): GET /api/v1/api/foo -> backend /foo ; Envoy route =
+#   match /api/v1/api, regex_rewrite ^/api/v1/api\/* -> /  (sub "/", not any /rw-* value).
+#   => DEEPEST REWRITE WINS, all three ancestor rewrites dropped. Assumption confirmed.
+#   Projector (stitched ApiDoc) = paths {} / components [EchoResponse] / Ready=True — same empty
+#   bug as case A (it dies at the DUPLICATED product-v1 pass; see simulate-projection.py "G").
+#
+# NOTE: the ApiProduct (apiproducts-rewrite-variants.yaml) targets case-g-product-v1, the
+# DELEGATING route, exactly as case A/F do — so the projector's own separate (and buggy) path
+# projection also runs here. The stitched-doc result is captured by test.sh; it is NOT the
+# data path and must not be conflated with it (see projector-vs-dataplane-alignment.md).
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: case-g-root
+  namespace: portal-repro
+spec:
+  parentRefs:
+    - name: gw
+      namespace: ingress-gw
+  hostnames:
+    - case-g.example.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /rw-root
+      backendRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-g-tenant
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: case-g-tenant
+  namespace: portal-repro
+  annotations:
+    delegation.kgateway.dev/inherit-parent-matcher: "true"
+spec:
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/v1
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /rw-tenant
+      backendRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-g-product-v1
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: case-g-product-v1
+  namespace: portal-repro
+  annotations:
+    delegation.kgateway.dev/inherit-parent-matcher: "true"
+spec:
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /rw-pv1
+      backendRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-g-product
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: case-g-product
+  namespace: portal-repro
+  annotations:
+    delegation.kgateway.dev/inherit-parent-matcher: "true"
+spec:
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      # The DEEPEST rewrite, and it is "/". If the data plane keeps the deepest rewrite (the
+      # documented default), this is the one that survives and case G's data path == case A's.
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: echo-g
+          port: 80

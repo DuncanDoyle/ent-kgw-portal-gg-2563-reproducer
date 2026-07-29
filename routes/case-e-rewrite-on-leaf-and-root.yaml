@@ -1,0 +1,106 @@
+# CASE E — case D plus a ReplacePrefixMatch: / on the ROOT route.
+#
+# Chain:  root -> case-e-tenant -> case-e-product-v1 -> case-e-product -> echo-e:80
+#          /        /api/v1           /api                  /
+#          rewrite -> /                rewrite -> /          rewrite -> /
+#          ^ added here vs case D                              ^ added in case D
+#
+# Hypothesis under test: does a rewrite on the root change the projection? It should NOT,
+# for the same reason as case D's leaf: the root's prefix "/" trims to "", so the root pass
+# prepends "" and is an identity transform with or without the rewrite. Cases D and E are
+# therefore predicted to be IDENTICAL.
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: case-e-root
+  namespace: portal-repro
+spec:
+  parentRefs:
+    - name: gw
+      namespace: ingress-gw
+  hostnames:
+    - case-e.example.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      # ADDED vs case D.
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+      backendRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-e-tenant
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: case-e-tenant
+  namespace: portal-repro
+  annotations:
+    delegation.kgateway.dev/inherit-parent-matcher: "true"
+spec:
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/v1
+      backendRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-e-product-v1
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: case-e-product-v1
+  namespace: portal-repro
+  annotations:
+    delegation.kgateway.dev/inherit-parent-matcher: "true"
+spec:
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+      backendRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-e-product
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: case-e-product
+  namespace: portal-repro
+  annotations:
+    delegation.kgateway.dev/inherit-parent-matcher: "true"
+spec:
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: echo-e
+          port: 80

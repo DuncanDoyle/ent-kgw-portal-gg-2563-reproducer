@@ -1,0 +1,145 @@
+# Echo backend, shared by all cases.
+#
+# One Deployment, one Service per case. Each case gets its OWN Service so that each case's
+# ApiDoc has exactly one candidate backend — two ApiDocs whose `servedBy` points at the
+# same Service makes the ApiProduct resolver report an ambiguous-candidate error, which
+# would mask the behaviour under test.
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo-a
+  namespace: portal-repro
+spec:
+  selector:
+    app: echo
+  ports:
+    - name: http
+      port: 80          # <-- routes reference port 80, same as the reported config
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo-b
+  namespace: portal-repro
+spec:
+  selector:
+    app: echo
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo-c
+  namespace: portal-repro
+spec:
+  selector:
+    app: echo
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+# Backends for the rewrite-variant cases D, E and F.
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo-d
+  namespace: portal-repro
+spec:
+  selector:
+    app: echo
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo-e
+  namespace: portal-repro
+spec:
+  selector:
+    app: echo
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo-f
+  namespace: portal-repro
+spec:
+  selector:
+    app: echo
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+# Backend for the winner-selection case G (distinct rewrites per level).
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo-g
+  namespace: portal-repro
+spec:
+  selector:
+    app: echo
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+# Backend for the inherited-policy-priority override case H.
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo-h
+  namespace: portal-repro
+spec:
+  selector:
+    app: echo
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: echo
+  namespace: portal-repro
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: echo
+  template:
+    metadata:
+      labels:
+        app: echo
+    spec:
+      containers:
+        - name: echo
+          # Same upstream image as the reported setup: echoes the request back as JSON,
+          # so the path the backend actually receives is visible in the response.
+          image: mendhak/http-https-echo:35
+          env:
+            - name: HTTP_PORT
+              value: "8080"
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5

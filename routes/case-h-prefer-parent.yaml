@@ -1,0 +1,136 @@
+# CASE H — the inherited-policy-priority OVERRIDE experiment (companion to case G).
+#
+# Identical chain to case G (distinct ReplacePrefixMatch per level, leaf = "/"), but the ROOT
+# route carries:
+#     kgateway.dev/inherited-policy-priority: ShallowMergePreferParent
+# which flips the URLRewrite merge for the root's policy to OverridableShallow (merge.go:96).
+# By default (ShallowMergePreferChild) the DEEPEST rewrite wins (proven by case G). PreferParent
+# on the root should make the ROOT's rewrite override everything below it.
+#
+# Chain:  root -> case-h-tenant -> case-h-product-v1 -> case-h-product -> echo-h:80
+#          /        /api/v1           /api                  /
+#          rw ->    rw ->             rw ->                 rw ->
+#          /rw-root /rw-tenant        /rw-pv1               /
+#          ^ ShallowMergePreferParent
+#
+# Composed match (path.Join down the chain): /api/v1/api  (same as A-G).
+#
+# WHY THE ROOT WINS (kgateway code trace, verified against OSS main e448e21dc0):
+#   Builtin URLRewrite policies are applied leaf->root (irtranslator/route.go:488-505); each uses
+#   ITS OWN route's inherited-policy-priority (route.go:528). The leaf applies first with the
+#   default (Augmented/prefer-child) and sets the rewrite; product-v1 and tenant then find it set
+#   and no-op; the root applies LAST with OverridableShallow, for which IsSettable is always true
+#   (merge.go:73), so it OVERRIDES the leaf's rewrite with the root's value. builtin.go:1006-1012
+#   clears the leaf's RegexRewrite and sets PrefixRewrite = /rw-root.
+#
+# MEASURED (live SEFK 2.2.4) — both predictions confirmed:
+#   data plane:  match /api/v1/api,  prefix_rewrite: /rw-root  (regex_rewrite cleared);
+#                GET /api/v1/api/foo -> backend /rw-root/foo. The winner flipped from the leaf
+#                (case G: /foo) to the ROOT (/rw-root/foo). Override confirmed.
+#   projector:   stitched ApiDoc paths {} / components [EchoResponse] / Ready=True — IDENTICAL to
+#                case G. The projector output did not move even though the data path did, because
+#                it models no policy-priority and is blind to this annotation. This is
+#                misalignment #3 in projector-vs-dataplane-alignment.md, demonstrated directly.
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: case-h-root
+  namespace: portal-repro
+  annotations:
+    # Flip the merge so the ROOT's inherited URLRewrite is preferred over the child routes'.
+    kgateway.dev/inherited-policy-priority: ShallowMergePreferParent
+spec:
+  parentRefs:
+    - name: gw
+      namespace: ingress-gw
+  hostnames:
+    - case-h.example.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /rw-root
+      backendRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-h-tenant
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: case-h-tenant
+  namespace: portal-repro
+  annotations:
+    delegation.kgateway.dev/inherit-parent-matcher: "true"
+spec:
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/v1
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /rw-tenant
+      backendRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-h-product-v1
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: case-h-product-v1
+  namespace: portal-repro
+  annotations:
+    delegation.kgateway.dev/inherit-parent-matcher: "true"
+spec:
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /rw-pv1
+      backendRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-h-product
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: case-h-product
+  namespace: portal-repro
+  annotations:
+    delegation.kgateway.dev/inherit-parent-matcher: "true"
+spec:
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: echo-h
+          port: 80

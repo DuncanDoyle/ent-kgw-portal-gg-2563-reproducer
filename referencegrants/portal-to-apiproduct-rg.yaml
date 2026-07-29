@@ -1,0 +1,17 @@
+# Allows the Portal in kgateway-system to reference the ApiProducts in portal-repro.
+# Mirrors the `from-internal-portal-to-api-product` grant in the reported cluster dump.
+# Without this the Portal cannot pick the products up, and the stitched ApiDocs would look
+# missing for a reason unrelated to the behaviour under test.
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: from-portal-to-api-product
+  namespace: portal-repro
+spec:
+  from:
+    - group: portal.solo.io
+      kind: Portal
+      namespace: kgateway-system
+  to:
+    - group: portal.solo.io
+      kind: ApiProduct

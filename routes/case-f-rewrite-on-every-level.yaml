@@ -1,0 +1,124 @@
+# CASE F — case E plus a ReplacePrefixMatch: / on the TENANT route, i.e. every level rewrites.
+#
+# Chain:  root -> case-f-tenant -> case-f-product-v1 -> case-f-product -> echo-f:80
+#          /        /api/v1           /api                  /
+#          rw -> /   rw -> /           rw -> /               rw -> /
+#                    ^ added here vs case E
+#
+# WHY THIS CASE EXISTS: it is the hypothesis test for the long, duplicated path that showed
+# up when a rewrite was added at more than one level. The tenant is the only level whose
+# prefix is /api/v1, so it is the only level that can contribute an /api/v1 segment to the
+# output — and it can only CONTRIBUTE (rather than merely filter) if it carries a
+# root-replacement rewrite. A rewrite on the root cannot do it: the root's prefix is "/",
+# which trims to "", so the root pass prepends nothing.
+#
+# Predicted (and measured) stitched paths:
+#   /api/v1/api/api/v1/api/api/api
+#   /api/v1/api/api/v1/api/api/api/{path}
+#
+# Six prepends, from a delegation chain that only has three real ancestors:
+# resolveDelegationParent duplicates the accumulated chain at every level of the walk, so a
+# 3-ancestor chain arrives at the projector as 6 entries:
+#   [product-v1, product-v1, tenant, product-v1, tenant, root]
+# See WHY-CASE-A-VS-B.md §3a for the duplication and §7 for the segment-by-segment attribution.
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: case-f-root
+  namespace: portal-repro
+spec:
+  parentRefs:
+    - name: gw
+      namespace: ingress-gw
+  hostnames:
+    - case-f.example.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+      backendRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-f-tenant
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: case-f-tenant
+  namespace: portal-repro
+  annotations:
+    delegation.kgateway.dev/inherit-parent-matcher: "true"
+spec:
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/v1
+      # ADDED vs case E. This is the level that injects /api/v1 into the projected paths.
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+      backendRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-f-product-v1
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: case-f-product-v1
+  namespace: portal-repro
+  annotations:
+    delegation.kgateway.dev/inherit-parent-matcher: "true"
+spec:
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+      backendRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-f-product
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: case-f-product
+  namespace: portal-repro
+  annotations:
+    delegation.kgateway.dev/inherit-parent-matcher: "true"
+spec:
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: echo-f
+          port: 80

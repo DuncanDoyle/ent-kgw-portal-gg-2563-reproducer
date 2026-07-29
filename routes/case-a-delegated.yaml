@@ -1,0 +1,109 @@
+# CASE A — faithful reproduction of the reported configuration.
+#
+# Chain:  root (Gateway) -> case-a-tenant -> case-a-product-v1 -> case-a-product -> echo-a:80
+#             /                /api/v1            /api                 /
+#                                                   ^                  ^
+#                                    ApiProduct targets this      only this rule carries a
+#                                    (a delegating parent)        Service backendRef, so it
+#                                                                 is the only rule an ApiDoc
+#                                                                 can attach to
+#
+# Note the prefix mismatch, copied verbatim from the reported config: the tenant route
+# delegates at /api/v1 while case-a-product-v1 matches /api, and every route sets
+# inherit-parent-matcher, which makes the child's match RELATIVE to the parent's delegation
+# point. The reporter's intent (per their own ApiProduct description) is a public /api/v1
+# rewritten to /, but as written the prefixes compose to /api/v1/api.
+#
+# BUG: the stitched ApiDoc generated for the ApiProduct comes out with "paths": {}
+#      (components ARE stitched, only paths are dropped), so the portal UI renders no
+#      Swagger. Removing the middle route and pointing case-a-product-v1 straight at the
+#      Service (see case-b) makes the paths appear.
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: case-a-root
+  namespace: portal-repro
+spec:
+  parentRefs:
+    - name: gw
+      namespace: ingress-gw
+  hostnames:
+    - case-a.example.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-a-tenant
+---
+# The intermediate "tenant" route. This is the level the ticket excerpt omitted; it is
+# what makes the reported chain 4 levels deep rather than 2, and it is where the /api/v1
+# delegation prefix comes from.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: case-a-tenant
+  namespace: portal-repro
+  annotations:
+    delegation.kgateway.dev/inherit-parent-matcher: "true"
+spec:
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/v1        # <-- delegation point for the product route
+      backendRefs:
+        # Delegate to the route the ApiProduct targets.
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-a-product-v1
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: case-a-product-v1
+  namespace: portal-repro
+  annotations:
+    delegation.kgateway.dev/inherit-parent-matcher: "true"
+spec:
+  # No parentRefs: this route is reached only by delegation from case-a-tenant.
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            # RELATIVE to the parent's /api/v1 because inherit-parent-matcher is set.
+            value: /api
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /   # <-- /api is stripped before the backend sees it
+      backendRefs:
+        # Delegates again instead of naming the Service — this is the difference from case-b.
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-a-product
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: case-a-product
+  namespace: portal-repro
+  annotations:
+    delegation.kgateway.dev/inherit-parent-matcher: "true"
+spec:
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: echo-a
+          port: 80

@@ -1,0 +1,101 @@
+# ApiProducts for the rewrite-variant cases D, E, F and G.
+#
+# Each targets case-<x>-product-v1 — the DELEGATING route, exactly as case A does — so the
+# rule that actually gets projected is case-<x>-product, one level further down.
+---
+apiVersion: portal.solo.io/v1alpha1
+kind: ApiProduct
+metadata:
+  name: case-d-product
+  namespace: portal-repro
+spec:
+  id: case-d-product
+  displayName: "Case D — case A + rewrite on the leaf route"
+  versions:
+    - name: v1
+      openApiMetadata:
+        title: case-d-product-v1
+        description: Leaf route also rewrites to /; predicted identical to case A (empty).
+      targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-d-product-v1
+---
+apiVersion: portal.solo.io/v1alpha1
+kind: ApiProduct
+metadata:
+  name: case-e-product
+  namespace: portal-repro
+spec:
+  id: case-e-product
+  displayName: "Case E — case D + rewrite on the root route"
+  versions:
+    - name: v1
+      openApiMetadata:
+        title: case-e-product-v1
+        description: Root also rewrites to /; predicted identical to case D (empty).
+      targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-e-product-v1
+---
+apiVersion: portal.solo.io/v1alpha1
+kind: ApiProduct
+metadata:
+  name: case-f-product
+  namespace: portal-repro
+spec:
+  id: case-f-product
+  displayName: "Case F — rewrite on every level, incl. the /api/v1 tenant"
+  versions:
+    - name: v1
+      openApiMetadata:
+        title: case-f-product-v1
+        description: >-
+          Every level rewrites to /. Predicted to expose the duplicated delegation chain as
+          /api/v1/api/api/v1/api/api/api.
+      targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-f-product-v1
+---
+apiVersion: portal.solo.io/v1alpha1
+kind: ApiProduct
+metadata:
+  name: case-g-product
+  namespace: portal-repro
+spec:
+  id: case-g-product
+  displayName: "Case G — distinct rewrites per level, deepest is /"
+  versions:
+    - name: v1
+      openApiMetadata:
+        title: case-g-product-v1
+        description: >-
+          Distinct ReplacePrefixMatch per level (/rw-root, /rw-tenant, /rw-pv1) with the leaf
+          rewriting to /. Data-plane experiment: identifies which chain rewrite wins.
+      targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-g-product-v1
+---
+apiVersion: portal.solo.io/v1alpha1
+kind: ApiProduct
+metadata:
+  name: case-h-product
+  namespace: portal-repro
+spec:
+  id: case-h-product
+  displayName: "Case H — case G + inherited-policy-priority PreferParent on the root"
+  versions:
+    - name: v1
+      openApiMetadata:
+        title: case-h-product-v1
+        description: >-
+          Same distinct-rewrite chain as G, but ShallowMergePreferParent on the root flips the
+          data-plane winner to the root. The projector ignores the annotation (still empty),
+          demonstrating it does not model inherited-policy-priority.
+      targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-h-product-v1

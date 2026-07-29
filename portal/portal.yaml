@@ -1,0 +1,17 @@
+apiVersion: portal.solo.io/v1alpha1
+kind: Portal
+metadata:
+  name: portal
+  namespace: kgateway-system
+spec:
+  parametersRef:
+    name: portal-params
+  # Public so the three products can be viewed without any auth wiring.
+  visibility:
+    public: true
+  apiProductRefs:
+    # Cross-namespace, exactly like the reported setup (their Portal lives in
+    # portal-backend-rtlde-internal and references ApiProducts in gloo-demo-v2), which is
+    # why referencegrants/portal-to-apiproduct-rg.yaml is required.
+    - name: "*"
+      namespace: portal-repro

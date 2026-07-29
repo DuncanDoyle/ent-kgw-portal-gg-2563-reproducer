@@ -1,0 +1,37 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "Case B", "version": "1.0.0" },
+  "paths": {
+    "/api": {
+      "get": {
+        "summary": "Echo root",
+        "responses": { "200": { "description": "Echoed request",
+          "content": { "application/json": {
+            "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
+      }
+    },
+    "/api/{path}": {
+      "parameters": [
+        { "name": "path", "in": "path", "required": true,
+          "schema": { "type": "string" } }
+      ],
+      "get": {
+        "summary": "Echo sub-path",
+        "responses": { "200": { "description": "Echoed request",
+          "content": { "application/json": {
+            "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "EchoResponse": {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string" },
+          "method": { "type": "string" }
+        }
+      }
+    }
+  }
+}

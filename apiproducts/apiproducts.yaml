@@ -1,0 +1,62 @@
+# ApiProducts — one per case. Each version targets the route at the TOP of that case's
+# chain, which is what the reporter does: the ApiProduct never names the route that
+# actually carries the Service backendRef.
+#
+# The controller writes a generated ("stitched") ApiDoc named <product>-v1 next to each
+# ApiProduct. That generated doc is the evidence — see test.sh.
+---
+apiVersion: portal.solo.io/v1alpha1
+kind: ApiProduct
+metadata:
+  name: case-a-product
+  namespace: portal-repro
+spec:
+  id: case-a-product
+  displayName: "Case A — delegating parent (expected: BUG, paths empty)"
+  versions:
+    - name: v1
+      openApiMetadata:
+        title: case-a-product-v1
+        description: Delegating parent route; ApiDoc declares public /api paths.
+      targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          # Delegates to case-a-product, which is where echo-a is named.
+          name: case-a-product-v1
+---
+apiVersion: portal.solo.io/v1alpha1
+kind: ApiProduct
+metadata:
+  name: case-b-product
+  namespace: portal-repro
+spec:
+  id: case-b-product
+  displayName: "Case B — direct backendRef (expected: WORKS, paths present)"
+  versions:
+    - name: v1
+      openApiMetadata:
+        title: case-b-product-v1
+        description: No delegation hop; ApiDoc declares public /api paths.
+      targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          # Names echo-b directly on this same rule.
+          name: case-b-product-v1
+---
+apiVersion: portal.solo.io/v1alpha1
+kind: ApiProduct
+metadata:
+  name: case-c-product
+  namespace: portal-repro
+spec:
+  id: case-c-product
+  displayName: "Case C — delegating parent + backend-relative ApiDoc paths"
+  versions:
+    - name: v1
+      openApiMetadata:
+        title: case-c-product-v1
+        description: Delegating parent route; ApiDoc declares backend-relative paths.
+      targetRefs:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          name: case-c-product-v1

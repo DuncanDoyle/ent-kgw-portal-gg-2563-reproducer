@@ -1,0 +1,270 @@
+# ApiDocs for the rewrite-variant cases D, E, F and G.
+#
+# All declare exactly the same PUBLIC-style paths as case A (/api, /api/{path}) and carry the
+# same EchoResponse component, so the ONLY variable between A, D, E, F and G is where (and with
+# what value) the ReplacePrefixMatch rewrites sit in the delegation chain.
+---
+apiVersion: portal.solo.io/v1alpha1
+kind: ApiDoc
+metadata:
+  name: case-d-doc
+  namespace: portal-repro
+spec:
+  servedBy:
+    group: ""
+    kind: Service
+    name: echo-d
+    namespace: portal-repro
+    port: 80
+  source:
+    manual:
+      content: |
+        {
+          "openapi": "3.0.3",
+          "info": { "title": "Case D", "version": "1.0.0" },
+          "paths": {
+            "/api": {
+              "get": {
+                "summary": "Echo root",
+                "responses": { "200": { "description": "Echoed request",
+                  "content": { "application/json": {
+                    "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
+              }
+            },
+            "/api/{path}": {
+              "parameters": [
+                { "name": "path", "in": "path", "required": true,
+                  "schema": { "type": "string" } }
+              ],
+              "get": {
+                "summary": "Echo sub-path",
+                "responses": { "200": { "description": "Echoed request",
+                  "content": { "application/json": {
+                    "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
+              }
+            }
+          },
+          "components": {
+            "schemas": {
+              "EchoResponse": {
+                "type": "object",
+                "properties": {
+                  "path": { "type": "string" },
+                  "method": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+---
+apiVersion: portal.solo.io/v1alpha1
+kind: ApiDoc
+metadata:
+  name: case-e-doc
+  namespace: portal-repro
+spec:
+  servedBy:
+    group: ""
+    kind: Service
+    name: echo-e
+    namespace: portal-repro
+    port: 80
+  source:
+    manual:
+      content: |
+        {
+          "openapi": "3.0.3",
+          "info": { "title": "Case E", "version": "1.0.0" },
+          "paths": {
+            "/api": {
+              "get": {
+                "summary": "Echo root",
+                "responses": { "200": { "description": "Echoed request",
+                  "content": { "application/json": {
+                    "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
+              }
+            },
+            "/api/{path}": {
+              "parameters": [
+                { "name": "path", "in": "path", "required": true,
+                  "schema": { "type": "string" } }
+              ],
+              "get": {
+                "summary": "Echo sub-path",
+                "responses": { "200": { "description": "Echoed request",
+                  "content": { "application/json": {
+                    "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
+              }
+            }
+          },
+          "components": {
+            "schemas": {
+              "EchoResponse": {
+                "type": "object",
+                "properties": {
+                  "path": { "type": "string" },
+                  "method": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+---
+apiVersion: portal.solo.io/v1alpha1
+kind: ApiDoc
+metadata:
+  name: case-g-doc
+  namespace: portal-repro
+spec:
+  servedBy:
+    group: ""
+    kind: Service
+    name: echo-g
+    namespace: portal-repro
+    port: 80
+  source:
+    manual:
+      content: |
+        {
+          "openapi": "3.0.3",
+          "info": { "title": "Case G", "version": "1.0.0" },
+          "paths": {
+            "/api": {
+              "get": {
+                "summary": "Echo root",
+                "responses": { "200": { "description": "Echoed request",
+                  "content": { "application/json": {
+                    "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
+              }
+            },
+            "/api/{path}": {
+              "parameters": [
+                { "name": "path", "in": "path", "required": true,
+                  "schema": { "type": "string" } }
+              ],
+              "get": {
+                "summary": "Echo sub-path",
+                "responses": { "200": { "description": "Echoed request",
+                  "content": { "application/json": {
+                    "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
+              }
+            }
+          },
+          "components": {
+            "schemas": {
+              "EchoResponse": {
+                "type": "object",
+                "properties": {
+                  "path": { "type": "string" },
+                  "method": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+---
+apiVersion: portal.solo.io/v1alpha1
+kind: ApiDoc
+metadata:
+  name: case-h-doc
+  namespace: portal-repro
+spec:
+  servedBy:
+    group: ""
+    kind: Service
+    name: echo-h
+    namespace: portal-repro
+    port: 80
+  source:
+    manual:
+      content: |
+        {
+          "openapi": "3.0.3",
+          "info": { "title": "Case H", "version": "1.0.0" },
+          "paths": {
+            "/api": {
+              "get": {
+                "summary": "Echo root",
+                "responses": { "200": { "description": "Echoed request",
+                  "content": { "application/json": {
+                    "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
+              }
+            },
+            "/api/{path}": {
+              "parameters": [
+                { "name": "path", "in": "path", "required": true,
+                  "schema": { "type": "string" } }
+              ],
+              "get": {
+                "summary": "Echo sub-path",
+                "responses": { "200": { "description": "Echoed request",
+                  "content": { "application/json": {
+                    "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
+              }
+            }
+          },
+          "components": {
+            "schemas": {
+              "EchoResponse": {
+                "type": "object",
+                "properties": {
+                  "path": { "type": "string" },
+                  "method": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+---
+apiVersion: portal.solo.io/v1alpha1
+kind: ApiDoc
+metadata:
+  name: case-f-doc
+  namespace: portal-repro
+spec:
+  servedBy:
+    group: ""
+    kind: Service
+    name: echo-f
+    namespace: portal-repro
+    port: 80
+  source:
+    manual:
+      content: |
+        {
+          "openapi": "3.0.3",
+          "info": { "title": "Case F", "version": "1.0.0" },
+          "paths": {
+            "/api": {
+              "get": {
+                "summary": "Echo root",
+                "responses": { "200": { "description": "Echoed request",
+                  "content": { "application/json": {
+                    "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
+              }
+            },
+            "/api/{path}": {
+              "parameters": [
+                { "name": "path", "in": "path", "required": true,
+                  "schema": { "type": "string" } }
+              ],
+              "get": {
+                "summary": "Echo sub-path",
+                "responses": { "200": { "description": "Echoed request",
+                  "content": { "application/json": {
+                    "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
+              }
+            }
+          },
+          "components": {
+            "schemas": {
+              "EchoResponse": {
+                "type": "object",
+                "properties": {
+                  "path": { "type": "string" },
+                  "method": { "type": "string" }
+                }
+              }
+            }
+          }
+        }

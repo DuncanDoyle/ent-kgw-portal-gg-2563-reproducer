@@ -1,0 +1,178 @@
+# ApiDocs — one per case, each bound to that case's own Service via `servedBy`.
+#
+# Cases A and B declare PUBLIC-style paths (/api, /api/{path}) exactly as the reporter
+# wrote them. Case C declares BACKEND-relative paths (/, /{path}) — the same API, but
+# described from the backend's point of view, i.e. after the parent's
+# /api -> / rewrite has been applied.
+#
+# Every doc carries the same `EchoResponse` component. That is deliberate: in the reported
+# stitched output `components.schemas.EchoResponse` was present while `paths` was {}, which
+# proves the ApiDoc WAS matched and merged and that only path projection dropped everything.
+# Watch that component in the stitched result — it is the tell.
+---
+apiVersion: portal.solo.io/v1alpha1
+kind: ApiDoc
+metadata:
+  name: case-a-doc
+  namespace: portal-repro
+spec:
+  servedBy:
+    group: ""
+    kind: Service
+    name: echo-a
+    namespace: portal-repro
+    # NOTE: the reported config had port 8080 here while the Service exposed 80. That
+    # mismatch is NOT the trigger — backend matching is by name/namespace/kind/group and
+    # ignores the port — so this reproducer uses the matching port to keep the variable out.
+    # Set this to 8080 to confirm the port genuinely makes no difference.
+    port: 80
+  source:
+    manual:
+      content: |
+        {
+          "openapi": "3.0.3",
+          "info": { "title": "Case A", "version": "1.0.0" },
+          "paths": {
+            "/api": {
+              "get": {
+                "summary": "Echo root",
+                "responses": { "200": { "description": "Echoed request",
+                  "content": { "application/json": {
+                    "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
+              }
+            },
+            "/api/{path}": {
+              "parameters": [
+                { "name": "path", "in": "path", "required": true,
+                  "schema": { "type": "string" } }
+              ],
+              "get": {
+                "summary": "Echo sub-path",
+                "responses": { "200": { "description": "Echoed request",
+                  "content": { "application/json": {
+                    "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
+              }
+            }
+          },
+          "components": {
+            "schemas": {
+              "EchoResponse": {
+                "type": "object",
+                "properties": {
+                  "path": { "type": "string" },
+                  "method": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+---
+apiVersion: portal.solo.io/v1alpha1
+kind: ApiDoc
+metadata:
+  name: case-b-doc
+  namespace: portal-repro
+spec:
+  servedBy:
+    group: ""
+    kind: Service
+    name: echo-b
+    namespace: portal-repro
+    port: 80
+  source:
+    manual:
+      # Same declared paths as case A. Only the route topology differs.
+      content: |
+        {
+          "openapi": "3.0.3",
+          "info": { "title": "Case B", "version": "1.0.0" },
+          "paths": {
+            "/api": {
+              "get": {
+                "summary": "Echo root",
+                "responses": { "200": { "description": "Echoed request",
+                  "content": { "application/json": {
+                    "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
+              }
+            },
+            "/api/{path}": {
+              "parameters": [
+                { "name": "path", "in": "path", "required": true,
+                  "schema": { "type": "string" } }
+              ],
+              "get": {
+                "summary": "Echo sub-path",
+                "responses": { "200": { "description": "Echoed request",
+                  "content": { "application/json": {
+                    "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
+              }
+            }
+          },
+          "components": {
+            "schemas": {
+              "EchoResponse": {
+                "type": "object",
+                "properties": {
+                  "path": { "type": "string" },
+                  "method": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+---
+apiVersion: portal.solo.io/v1alpha1
+kind: ApiDoc
+metadata:
+  name: case-c-doc
+  namespace: portal-repro
+spec:
+  servedBy:
+    group: ""
+    kind: Service
+    name: echo-c
+    namespace: portal-repro
+    port: 80
+  source:
+    manual:
+      # BACKEND-relative paths: "/" and "/{path}" instead of "/api" and "/api/{path}".
+      # If this case stitches and case A does not, the ApiDoc must describe what the
+      # backend serves and projection maps it onto the public /api prefix.
+      content: |
+        {
+          "openapi": "3.0.3",
+          "info": { "title": "Case C", "version": "1.0.0" },
+          "paths": {
+            "/": {
+              "get": {
+                "summary": "Echo root",
+                "responses": { "200": { "description": "Echoed request",
+                  "content": { "application/json": {
+                    "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
+              }
+            },
+            "/{path}": {
+              "parameters": [
+                { "name": "path", "in": "path", "required": true,
+                  "schema": { "type": "string" } }
+              ],
+              "get": {
+                "summary": "Echo sub-path",
+                "responses": { "200": { "description": "Echoed request",
+                  "content": { "application/json": {
+                    "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
+              }
+            }
+          },
+          "components": {
+            "schemas": {
+              "EchoResponse": {
+                "type": "object",
+                "properties": {
+                  "path": { "type": "string" },
+                  "method": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
