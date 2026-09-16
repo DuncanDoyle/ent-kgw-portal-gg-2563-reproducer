@@ -182,21 +182,33 @@ spec:
           "openapi": "3.0.3",
           "info": { "title": "Case H", "version": "1.0.0" },
           "paths": {
-            "/api": {
+            "/rw-root/from-root": {
               "get": {
-                "summary": "Echo root",
+                "summary": "Under the root rewrite, which wins. Expect /api/v1/api/from-root.",
                 "responses": { "200": { "description": "Echoed request",
                   "content": { "application/json": {
                     "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
               }
             },
-            "/api/{path}": {
-              "parameters": [
-                { "name": "path", "in": "path", "required": true,
-                  "schema": { "type": "string" } }
-              ],
+            "/rw-pv1/from-pv1": {
               "get": {
-                "summary": "Echo sub-path",
+                "summary": "Under the product-v1 rewrite, which loses. Expect dropped.",
+                "responses": { "200": { "description": "Echoed request",
+                  "content": { "application/json": {
+                    "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
+              }
+            },
+            "/from-leaf": {
+              "get": {
+                "summary": "Under the leaf rewrite, which wins in case G but not here. Expect dropped.",
+                "responses": { "200": { "description": "Echoed request",
+                  "content": { "application/json": {
+                    "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }
+              }
+            },
+            "/api": {
+              "get": {
+                "summary": "Not under any rewrite target. Expect dropped.",
                 "responses": { "200": { "description": "Echoed request",
                   "content": { "application/json": {
                     "schema": { "$ref": "#/components/schemas/EchoResponse" } } } } }

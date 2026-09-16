@@ -94,8 +94,9 @@ T_G    = [M("/api/v1", "/rw-tenant")]
 ROOT_G = [M("/", "/rw-root")]
 run("G", PUB, M("/", "/"), [PV1_G, PV1_G, T_G, PV1_G, T_G, ROOT_G])
 # ---- case H: case G + kgateway.dev/inherited-policy-priority=ShallowMergePreferParent on root.
-#      The DATA PLANE flips the winner to the root; the PROJECTOR models no policy priority, so
-#      its input is byte-identical to G and its output is identical too (still empty). That the
-#      projector output does NOT move while the data path does is the point of the case.
+#      The data plane flips the winner to the root; the 2.2.4 projector ignores the annotation,
+#      so its input and output are identical to G.
+#      This script models the 2.2.4 projector only. case-h-doc now declares /rw-root/from-root
+#      plus decoys rather than PUB; the fixed projector publishes /api/v1/api/from-root.
 run("H (projector ignores the priority annotation; == G)", PUB, M("/", "/"),
     [PV1_G, PV1_G, T_G, PV1_G, T_G, ROOT_G])

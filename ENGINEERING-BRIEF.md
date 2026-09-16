@@ -74,7 +74,7 @@ routes collapsed into one net prefix and one substitution**, with no duplication
 | E | `/api`, `/api/{path}` | `/api/v1/api/api` (+`/{path}`) | **`{}`** |
 | F | `/api`, `/api/{path}` | `/api/v1/api/api` (+`/{path}`) | `/api/v1/api/api/v1/api/api/api` (+`/{path}`) |
 | G | `/api`, `/api/{path}` | `/api/v1/api/api` (+`/{path}`) | **`{}`** — distinct rewrites, deepest wins (§7) |
-| H | `/api`, `/api/{path}` | (root wins → `/rw-root/…`) | **`{}`** — unchanged from G though the data path flipped (§7) |
+| H | `/rw-root/from-root` + 3 decoys | `/api/v1/api/from-root` | **`{}`** on 2.2.4, when the doc declared `/api`, `/api/{path}` (§7); `/api/v1/api/from-root` after #2634 |
 
 `components.schemas` merges correctly in all eight, including the empty ones — the ApiDoc is
 matched and merged; only path projection collapses. All eight report `Ready=True (Accepted)`.

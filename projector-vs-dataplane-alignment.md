@@ -63,22 +63,30 @@ Everything below is a consequence of this one difference.
   collapsed to `/api/v1/api`. The projector must apply **at most one** rewrite from the chain; it
   applies all of them.
 
-### 3. No notion of policy priority / `inherited-policy-priority`
+### 3. Policy priority / `inherited-policy-priority` — fixed in #2634
 
 - **Data plane:** which rewrite wins is a merge decision. Default is prefer-child (leaf).
   A parent can set `delegation.kgateway.dev/inherited-policy-priority` to flip it to prefer-parent,
   so an ancestor's rewrite wins instead.
-- **Projector:** has no merge model at all. It cannot identify *which* rewrite is the effective
-  one, and it is entirely blind to `inherited-policy-priority`. So even after fixing (2), a correct
-  projector has to reproduce the same winner-selection rule the translator uses.
+- **Projector before #2634:** no merge model; ignored the annotation.
+- **Projector after #2634:** picks the same winner as the translator.
 
-  **Measured (case H).** Reproducer case H is case G plus
-  `kgateway.dev/inherited-policy-priority: ShallowMergePreferParent` on the root. On the wire the
-  winner flips from the leaf (`/`) to the root (`prefix_rewrite: /rw-root`, backend receives
-  `/rw-root/foo`). The stitched ApiDoc is **unchanged** from case G (`paths: {}`, `Ready=True`) —
-  the projector's output does not move at all. The data path and the projection now advertise
-  provably different things, and nothing in the projector even reads the annotation that caused
-  the difference.
+  **Measured (case H).** Case H is case G plus `ShallowMergePreferParent` on the root. On the wire
+  the root wins: `prefix_rewrite: /rw-root`, backend receives `/rw-root/...`. `case-h-doc` declares
+  one path under the root rewrite and three under losing targets:
+
+  | declared | stitched |
+  |---|---|
+  | `/rw-root/from-root` | `/api/v1/api/from-root` |
+  | `/rw-pv1/from-pv1` | dropped |
+  | `/from-leaf` (the winner in case G) | dropped |
+  | `/api` | dropped |
+
+  `GET /api/v1/api/from-root` reaches the backend as `/rw-root/from-root`. Status `Accepted`.
+  Same result on main (nightly 2026-09-16) and 2.3.x (`65361a5d`).
+
+  With the original doc (`/api`, `/api/{path}`) the result was `{}` both before and after the fix:
+  before because the annotation was ignored, after because neither path is under `/rw-root`.
 
 ### 4. Rewrite scope: whole composed prefix vs. per-level prefix
 

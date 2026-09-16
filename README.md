@@ -191,7 +191,11 @@ nothing but that mapping, so all should be identical. They are not:
 | E | D + rewrite `/` on the root | `/api`, `/api/{path}` | `/api/v1/api/api` (+`/{path}`) | **`{}`** — identical to D |
 | F | E + rewrite `/` on the tenant | `/api`, `/api/{path}` | `/api/v1/api/api` (+`/{path}`) | `/api/v1/api/api/v1/api/api/api` (+`/{path}`) |
 | G | distinct rewrite per level, deepest `/` | `/api`, `/api/{path}` | `/api/v1/api/api` (+`/{path}`) | **`{}`** — identical to A |
-| H | G + `PreferParent` on the root | `/api`, `/api/{path}` | (root wins → `/rw-root/…`) | **`{}`** — identical to G |
+| H | G + `PreferParent` on the root | `/rw-root/from-root` + 3 decoys [^h] | `/api/v1/api/from-root` | **`{}`** — identical to G |
+
+[^h]: Measured on 2.2.4 with the doc declaring `/api`, `/api/{path}`. The doc now declares
+    `/rw-root/from-root` plus decoys under `/rw-pv1`, `/` and `/api`, so the post-#2634 winner
+    selection is visible. See [`projector-vs-dataplane-alignment.md`](projector-vs-dataplane-alignment.md) §3.
 
 `components.schemas.EchoResponse` survives in all eight, including the empty ones. Case B is the
 only one that gets it right — and only because its direct parent happens not to rewrite.
