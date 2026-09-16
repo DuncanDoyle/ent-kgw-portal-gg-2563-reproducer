@@ -27,10 +27,19 @@
 #   data plane:  match /api/v1/api,  prefix_rewrite: /rw-root  (regex_rewrite cleared);
 #                GET /api/v1/api/foo -> backend /rw-root/foo. The winner flipped from the leaf
 #                (case G: /foo) to the ROOT (/rw-root/foo). Override confirmed.
-#   projector:   stitched ApiDoc paths {} / components [EchoResponse] / Ready=True — IDENTICAL to
-#                case G. The projector output did not move even though the data path did, because
-#                it models no policy-priority and is blind to this annotation. This is
-#                misalignment #3 in projector-vs-dataplane-alignment.md, demonstrated directly.
+#   projector:   paths {} — it did not model policy priority, so it ignored the annotation.
+#
+# MEASURED after #2634 (main nightly 2026-09-16, 2.3.x 65361a5d):
+#   The projector picks the same winner as the data plane. case-h-doc declares one path under the
+#   root rewrite and three under losing targets:
+#       /rw-root/from-root  -> /api/v1/api/from-root
+#       /rw-pv1/from-pv1    -> dropped
+#       /from-leaf          -> dropped   (this is the winner in case G)
+#       /api                -> dropped
+#   GET /api/v1/api/from-root reaches the backend as /rw-root/from-root. Status: Accepted.
+#
+#   With the original doc (/api, /api/{path}) the result was {} both before and after the fix:
+#   before because the annotation was ignored, after because neither path is under /rw-root.
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
